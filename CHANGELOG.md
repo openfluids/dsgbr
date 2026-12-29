@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- Use 48 kHz for the CWRU healthy control while holding Welch segment
+  duration fixed. Compare equally sized peak lists and count accessible
+  fault targets. The old prominence sweep retained the loosest cutoff
+  on a tie and overstated how many peaks were needed.
+
 - Compute the search curve and baseline in double precision for float16 and
   float32 spectra so zero-power bins retain the log and ratio floors.
   Returned peak heights keep the input dtype.

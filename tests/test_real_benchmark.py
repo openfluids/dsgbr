@@ -101,7 +101,8 @@ class TestAgainstRealBearings:
         scores = {}
         for case in (faulted, healthy):
             signal, shaft_hz = load_drive_end(case)
-            freqs, power = envelope_spectrum(signal)
+            fs = case.sample_rate_hz
+            freqs, power = envelope_spectrum(signal, fs=fs, nperseg=round(32768 * fs / 12_000))
             peaks, heights = dsgbr_detector(freqs, power, case_info={"MP": 500})
             target = SKF_6205_DE["BPFO"] * shaft_hz
             # amplitude carried by the fault series, relative to all detected power
@@ -116,3 +117,40 @@ class TestAgainstRealBearings:
         assert scores[faulted.tag] > scores[healthy.tag], (
             f"fault series should dominate in the faulted recording: {scores}"
         )
+
+
+def test_healthy_control_uses_its_own_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    from benchmarks.real import compare
+
+    case = next(c for c in CASES if c.tag == "97")
+    fs = 48_000
+    t = np.arange(fs * 4) / fs
+    signal = (1 + 0.8 * np.cos(2 * np.pi * 120 * t)) * np.sin(2 * np.pi * 3000 * t)
+    monkeypatch.setattr(compare, "load_drive_end", lambda _: (signal, 30.0))
+    original = compare.envelope_spectrum
+
+    def inspect(
+        x: np.ndarray, *, fs: float = 12_000, nperseg: int = 32768
+    ) -> tuple[np.ndarray, np.ndarray]:
+        freqs, power = original(x, fs=fs, nperseg=nperseg)
+        assert freqs[1] - freqs[0] == pytest.approx(12_000 / 32768)
+        assert freqs[np.argmax(power)] == pytest.approx(120, abs=0.2)
+        return freqs, power
+
+    monkeypatch.setattr(compare, "envelope_spectrum", inspect)
+    compare.evaluate(case)
+
+
+def test_matched_list_and_in_band_denominator(monkeypatch: pytest.MonkeyPatch) -> None:
+    from benchmarks.real import compare
+
+    case = next(c for c in CASES if c.tag == "105")
+    f = np.arange(1.0, 1000.0)
+    power = np.ones_like(f)
+    power[[161, 324, 486, 800]] = [100, 80, 60, 5]
+    monkeypatch.setattr(compare, "load_drive_end", lambda _: (np.zeros(1), 30.0))
+    monkeypatch.setattr(compare, "envelope_spectrum", lambda *args, **kwargs: (f, power))
+    row = compare.evaluate(case, case_info={"MP": 2})
+    assert row["n_targets"] == 6
+    assert row["scipy_n_peaks"] == row["n_peaks"] == 2
+    assert row["scipy_fault_recall"] == 2

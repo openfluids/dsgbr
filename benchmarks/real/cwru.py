@@ -48,16 +48,18 @@ class Case:
     description: str
     fault: str | None  # key into SKF_6205_DE, or None for the healthy baseline
     sha256: str
+    sample_rate_hz: float = SAMPLE_RATE_HZ
 
 
-#: Baseline plus one fault of each race.  The healthy recording is the false-alarm
-#: control: a detector that reports fault harmonics there is finding nothing real.
+# Smith & Randall (2015), Tables A1 and A2, doi:10.1016/j.ymssp.2015.04.021.
+# A line near a fault frequency in a healthy record is a coincidence control.
 CASES: tuple[Case, ...] = (
     Case(
         "97",
         "healthy baseline",
         None,
         "16bf48babcf1c7ac224bc1a81cd9eafdb27e42d5cf559761907e067e8eeadf3c",
+        sample_rate_hz=48_000.0,
     ),
     Case(
         "105",
@@ -185,8 +187,7 @@ def harmonic_recall(
     """Count harmonics ``1..n`` of *fundamental* matched by some detected peak.
 
     A harmonic counts as recovered when a peak lies within *tol* relative frequency
-    of it.  Harmonics falling outside the analysed band are not counted, so the
-    caller must keep the band wide enough for the series it asks about.
+    of it.  Callers restrict the target count to the analysed band before matching.
     """
     peaks = np.asarray(peaks, dtype=float)
     if peaks.size == 0 or fundamental <= 0:
