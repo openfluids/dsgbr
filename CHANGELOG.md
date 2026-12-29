@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Compute the search curve and baseline in double precision for float16 and
+  float32 spectra so zero-power bins retain the log and ratio floors.
+  Returned peak heights keep the input dtype.
+
 ## [0.7.0] - 2026-07-25
 
 ### Added

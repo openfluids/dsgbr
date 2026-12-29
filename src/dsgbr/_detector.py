@@ -90,8 +90,11 @@ def dsgbr_detector(
     _validate_detector_inputs(frequencies, psd)
 
     cfg = DetectionConfig.from_case_info(case_info)
-    search_series = _build_search_series(psd, cfg)
-    baseline_series = _build_baseline_series(psd, cfg)
+    # The 1e-300 log and ratio floors underflow in float16 and float32.
+    # Keep the raw PSD for anchoring and reporting the original peak heights.
+    work = psd.astype(np.float64) if psd.dtype.kind == "f" and psd.dtype.itemsize < 8 else psd
+    search_series = _build_search_series(work, cfg)
+    baseline_series = _build_baseline_series(work, cfg)
     ratio_series = search_series / np.maximum(baseline_series, 1e-300)
 
     support = _build_support(search_series, baseline_series, ratio_series, cfg)

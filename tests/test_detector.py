@@ -212,6 +212,25 @@ class TestSmoothingModes:
         assert np.all(np.isfinite(support["baseline_series"]))
         assert np.all(np.isfinite(support["ratio_series"]))
 
+    @pytest.mark.parametrize("dtype", [np.float16, np.float32])
+    @pytest.mark.parametrize("settings", [{}, {"smooth": "none", "baseline_on_log": False}])
+    def test_low_precision_zero_bins_keep_finite_ratios(self, dtype, settings):
+        frequencies = np.arange(11, dtype=float)
+        psd = np.zeros(11, dtype=dtype)
+        psd[4] = 2.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            peaks, heights, support = dsgbr_detector(
+                frequencies, psd, case_info=settings, return_support=True
+            )
+
+        np.testing.assert_array_equal(peaks, [4.0])
+        np.testing.assert_array_equal(heights, [2.0])
+        assert heights.dtype == psd.dtype
+        assert np.all(np.isfinite(support["ratio_series"]))
+        if settings:
+            assert support["ratio_series"][4] == pytest.approx(2e300)
+
     def test_log_baseline_detects_single_spike_among_zero_bins(self):
         frequencies = np.linspace(0.1, 1.1, 101)
         psd = np.zeros(101)
