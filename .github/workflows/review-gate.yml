@@ -74,20 +74,21 @@ jobs:
           reviews() {
             gh api --paginate --slurp "repos/$REPO/commits/$1/check-runs?filter=all&per_page=100" \
               | jq -ce --arg sha "$1" --arg repo "$REPO" --argjson pr "$PR" --argjson since "$SINCE" '
-                def belongs_to_pr($prefix):
-                  ((.details_url // "") | sub("[?#].*$"; "") | rtrimstr("/")) as $url
-                  | if $url == "" or $url == "https://coderabbit.ai" or $url == "https://www.cubic.dev"
+                def belongs_to_pr($prefixes):
+                  ((.details_url // "") | sub("[?#].*$"; "") | rtrimstr("/")
+                   | sub("^https://www[.]cubic[.]dev(?=/|$)"; "https://cubic.dev")) as $url
+                  | if $url == "" or $url == "https://coderabbit.ai" or $url == "https://cubic.dev"
                     then [.pull_requests[]?.number] == [$pr]
-                    else $url == ($prefix + $repo + "/pull/" + ($pr | tostring)) end;
+                    else any($prefixes[]; $url == (. + $repo + "/pull/" + ($pr | tostring))) end;
                 def recent: (.started_at | fromdateiso8601) >= $since;
                 def latest:
                   max_by(.id) | if . != null and recent
                   then {id, status, conclusion, title: .output.title} else null end;
                 [.[].check_runs[] | select(.head_sha == $sha)] as $all
                 | [$all[] | select(.app.id == 347564 and .name == "CodeRabbit")
-                   | select(belongs_to_pr("https://app.coderabbit.ai/change-stack/"))] as $cr
+                   | select(belongs_to_pr(["https://app.coderabbit.ai/change-stack/"]))] as $cr
                 | [$all[] | select(.app.id == 1082092)
-                   | select(belongs_to_pr("https://www.cubic.dev/pr/"))] as $cu
+                   | select(belongs_to_pr(["https://cubic.dev/", "https://cubic.dev/pr/"]))] as $cu
                 | {cr: ($cr | latest), cu: ($cu | latest),
                    prior: any($cr[]; .status == "completed" and .conclusion == "success"
                               and .output.title == "Finished" and recent)}'
