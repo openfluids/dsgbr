@@ -1,17 +1,23 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.1] - 2026-12-30
 
 ### Fixed
 
-- Use 48 kHz for the CWRU healthy control while holding Welch segment
-  duration fixed. Compare equally sized peak lists and count accessible
-  fault targets. The old prominence sweep retained the loosest cutoff
-  on a tie and overstated how many peaks were needed.
+- Fixed non-finite ratios at zero-power bins in float16 and float32 spectra.
+  The detector computes the search curve and baseline in double precision
+  and preserves the input dtype of detected peak heights.
+- Fixed ratio overflow for large peaks above a near-zero baseline. Ratios
+  now stop at the largest finite magnitude the output dtype can represent.
+- Corrected the 0.7.0 bearing comparison. The old sweep chose the loosest
+  prominence cutoff on a tie. With 25 peaks each, DSGBR and SciPy recover
+  all eight outer-race and all six in-band inner-race harmonics.
+- Fixed the healthy control's sampling rate to 48 kHz and kept the Welch
+  segment duration consistent across recordings.
 
-- Compute the search curve and baseline in double precision for float16 and
-  float32 spectra so zero-power bins retain the log and ratio floors.
-  Returned peak heights keep the input dtype.
+### Changed
+
+- CI now tests Python 3.10–3.14 on Linux and Windows. Removed macOS jobs.
 
 ## [0.7.0] - 2026-07-25
 
