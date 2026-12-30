@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from benchmarks.real.cwru import (
     CASES,
@@ -130,10 +131,10 @@ def test_healthy_control_uses_its_own_clock(monkeypatch: pytest.MonkeyPatch) -> 
     original = compare.envelope_spectrum
 
     def inspect(
-        x: np.ndarray, *, fs: float = 12_000, nperseg: int = 32768
-    ) -> tuple[np.ndarray, np.ndarray]:
+        x: NDArray[np.float64], *, fs: float = 12_000, nperseg: int = 32768
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         freqs, power = original(x, fs=fs, nperseg=nperseg)
-        assert freqs[1] - freqs[0] == pytest.approx(12_000 / 32768)
+        assert freqs[1] - freqs[0] == pytest.approx(12_000 / 32768, rel=1e-15, abs=0)
         assert freqs[np.argmax(power)] == pytest.approx(120, abs=0.2)
         return freqs, power
 

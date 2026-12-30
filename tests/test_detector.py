@@ -214,7 +214,9 @@ class TestSmoothingModes:
 
     @pytest.mark.parametrize("dtype", [np.float16, np.float32])
     @pytest.mark.parametrize("settings", [{}, {"smooth": "none", "baseline_on_log": False}])
-    def test_low_precision_zero_bins_keep_finite_ratios(self, dtype, settings):
+    def test_low_precision_zero_bins_keep_finite_ratios(
+        self, dtype: type[np.float16] | type[np.float32], settings: dict[str, object]
+    ) -> None:
         frequencies = np.arange(11, dtype=float)
         psd = np.zeros(11, dtype=dtype)
         psd[4] = 2.0
@@ -229,10 +231,12 @@ class TestSmoothingModes:
         assert heights.dtype == psd.dtype
         assert np.all(np.isfinite(support["ratio_series"]))
         if settings:
-            assert support["ratio_series"][4] == pytest.approx(2e300)
+            assert support["ratio_series"][4] == pytest.approx(2e300, rel=1e-15, abs=0)
 
     @pytest.mark.parametrize("dtype", [np.float32, np.float64])
-    def test_linear_baseline_caps_only_overflowing_ratios(self, dtype):
+    def test_linear_baseline_caps_only_overflowing_ratios(
+        self, dtype: type[np.float32] | type[np.float64]
+    ) -> None:
         psd = np.zeros(31, dtype=dtype)
         psd[[5, 20]] = [1e9, 2]
         with np.errstate(over="raise", divide="raise", invalid="raise"):
@@ -248,10 +252,10 @@ class TestSmoothingModes:
         assert heights.dtype == dtype
         ratios = support["ratio_series"]
         assert ratios[5] == np.finfo(ratios.dtype).max
-        assert ratios[20] == pytest.approx(2e300)
+        assert ratios[20] == pytest.approx(2e300, rel=1e-15, abs=0)
         assert np.all(ratios[psd == 0] == 0)
 
-    def test_linear_smoothing_preserves_sign_of_overflowing_ratios(self):
+    def test_linear_smoothing_preserves_sign_of_overflowing_ratios(self) -> None:
         psd = np.zeros(31)
         psd[15] = 1e10
         with np.errstate(over="raise"):
