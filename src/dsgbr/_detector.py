@@ -60,6 +60,7 @@ def dsgbr_detector(
         ``search_series``, ``baseline_series``, ``ratio_series``,
         ``rthreshold``, ``detector_config``, ``candidate_indices``,
         ``accepted_indices``, ``peak_frequencies``, and ``peak_heights``.
+        Ratios that overflow are clipped to the finite limits of the ratio dtype.
 
     Raises
     ------
@@ -90,9 +91,17 @@ def dsgbr_detector(
     _validate_detector_inputs(frequencies, psd)
 
     cfg = DetectionConfig.from_case_info(case_info)
-    search_series = _build_search_series(psd, cfg)
-    baseline_series = _build_baseline_series(psd, cfg)
-    ratio_series = search_series / np.maximum(baseline_series, 1e-300)
+    # The 1e-300 log and ratio floors underflow in float16 and float32.
+    # Keep the raw PSD for anchoring and reporting the original peak heights.
+    work = psd.astype(np.float64) if psd.dtype.kind == "f" and psd.dtype.itemsize < 8 else psd
+    search_series = _build_search_series(work, cfg)
+    baseline_series = _build_baseline_series(work, cfg)
+    # Even in float64 a large spike divided by the floor can overflow.
+    # Saturate either sign (linear smoothing can undershoot zero).
+    with np.errstate(over="ignore"):
+        ratio_series = search_series / np.maximum(baseline_series, 1e-300)
+    limit = np.finfo(ratio_series.dtype).max
+    np.clip(ratio_series, -limit, limit, out=ratio_series)
 
     support = _build_support(search_series, baseline_series, ratio_series, cfg)
 

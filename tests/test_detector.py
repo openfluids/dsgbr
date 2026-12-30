@@ -212,6 +212,65 @@ class TestSmoothingModes:
         assert np.all(np.isfinite(support["baseline_series"]))
         assert np.all(np.isfinite(support["ratio_series"]))
 
+    @pytest.mark.parametrize("dtype", [np.float16, np.float32])
+    @pytest.mark.parametrize("settings", [{}, {"smooth": "none", "baseline_on_log": False}])
+    def test_low_precision_zero_bins_keep_finite_ratios(
+        self, dtype: type[np.float16] | type[np.float32], settings: dict[str, object]
+    ) -> None:
+        frequencies = np.arange(11, dtype=float)
+        psd = np.zeros(11, dtype=dtype)
+        psd[4] = 2.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            peaks, heights, support = dsgbr_detector(
+                frequencies, psd, case_info=settings, return_support=True
+            )
+
+        np.testing.assert_array_equal(peaks, [4.0])
+        np.testing.assert_array_equal(heights, [2.0])
+        assert heights.dtype == psd.dtype
+        assert np.all(np.isfinite(support["ratio_series"]))
+        if settings:
+            assert support["ratio_series"][4] == pytest.approx(2e300, rel=1e-15, abs=0)
+
+    @pytest.mark.parametrize("dtype", [np.float32, np.float64])
+    def test_linear_baseline_caps_only_overflowing_ratios(
+        self, dtype: type[np.float32] | type[np.float64]
+    ) -> None:
+        psd = np.zeros(31, dtype=dtype)
+        psd[[5, 20]] = [1e9, 2]
+        with np.errstate(over="raise", divide="raise", invalid="raise"):
+            peaks, heights, support = dsgbr_detector(
+                np.arange(psd.size, dtype=float),
+                psd,
+                case_info={"smooth": "none", "baseline_on_log": False},
+                return_support=True,
+            )
+
+        np.testing.assert_array_equal(peaks, [5, 20])
+        np.testing.assert_array_equal(heights, psd[[5, 20]])
+        assert heights.dtype == dtype
+        ratios = support["ratio_series"]
+        assert ratios[5] == np.finfo(ratios.dtype).max
+        assert ratios[20] == pytest.approx(2e300, rel=1e-15, abs=0)
+        assert np.all(ratios[psd == 0] == 0)
+
+    def test_linear_smoothing_preserves_sign_of_overflowing_ratios(self) -> None:
+        psd = np.zeros(31)
+        psd[15] = 1e10
+        with np.errstate(over="raise"):
+            peaks, _, support = dsgbr_detector(
+                np.arange(psd.size, dtype=float),
+                psd,
+                case_info={"SW": 5, "smooth_on_log": False, "baseline_on_log": False},
+                return_support=True,
+            )
+
+        np.testing.assert_array_equal(peaks, [15])
+        ratios = support["ratio_series"]
+        limit = np.finfo(ratios.dtype).max
+        np.testing.assert_array_equal(ratios[[13, 15, 17]], [-limit, limit, -limit])
+
     def test_log_baseline_detects_single_spike_among_zero_bins(self):
         frequencies = np.linspace(0.1, 1.1, 101)
         psd = np.zeros(101)
