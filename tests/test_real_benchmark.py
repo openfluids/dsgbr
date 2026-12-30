@@ -147,6 +147,10 @@ def test_matched_list_and_in_band_denominator(monkeypatch: pytest.MonkeyPatch) -
     case = next(c for c in CASES if c.tag == "105")
     f = np.arange(1.0, 1000.0)
     power = np.ones_like(f)
+    # The first peak is taller than the second harmonic, but rises just
+    # one unit above the shoulder leading to the first harmonic.
+    power[80:161] = 89
+    power[80] = 90
     power[[161, 324, 486, 800]] = [100, 80, 60, 5]
     monkeypatch.setattr(compare, "load_drive_end", lambda _: (np.zeros(1), 30.0))
     monkeypatch.setattr(compare, "envelope_spectrum", lambda *args, **kwargs: (f, power))

@@ -118,23 +118,26 @@ for reproduction.
 The scenarios above are synthetic, so every property of the signal is one the test
 author chose. They are complemented by recorded bearing vibration from the [CWRU
 Bearing Data Center](https://engineering.case.edu/bearingdatacenter), where the truth
-is specified by bearing geometry and the recorded shaft speed. We count matches
-within 1.5% of the first eight harmonics whose centres fall in the analysis band,
-up to order eight. Only six inner-race targets are in band.
+is specified by bearing geometry and the recorded shaft speed. We consider
+orders one through eight and count a match when a peak falls within 1.5% of
+an in-band harmonic. Only six inner-race targets are in band.
 
-| Recording       | Fault | DSGBR                   | ranked `find_peaks`      |
-| --------------- | ----- | ----------------------- | ------------------------ |
-| 130, outer race | BPFO  | 8/8 harmonics, 25 peaks | 8/8 harmonics, 25 peaks  |
-| 105, inner race | BPFI  | 6/6 harmonics, 25 peaks | 6/6 harmonics, 25 peaks  |
+| Recording       | Fault | DSGBR                   | ranked `find_peaks`     |
+| --------------- | ----- | ----------------------- | ----------------------- |
+| 130, outer race | BPFO  | 8/8 harmonics, 25 peaks | 8/8 harmonics, 25 peaks |
+| 105, inner race | BPFI  | 6/6 harmonics, 25 peaks | 6/6 harmonics, 25 peaks |
 
-Ranking raw-power peaks by prominence matches the default detector here.
+We rank SciPy peaks by prominence in the raw power spectrum and keep as many
+as DSGBR returns. Both methods recover the same fault harmonics with 25 peaks
+per recording.
 The larger lists reported previously arose from taking the lowest cutoff
 on a recall tie. A match alone cannot identify a fault. The healthy control
 uses its recorded series at 48 kHz, with four times as many samples per
 Welch segment as the 12 kHz fault records (Smith and Randall, 2015,
-[Tables A1–A2](https://doi.org/10.1016/j.ymssp.2015.04.021)). For each
-method FA counts the most matches among the first five harmonics of
-any one of the four bearing frequencies on that control.
+[Tables A1–A2](https://doi.org/10.1016/j.ymssp.2015.04.021)).
+On that control (recording 97), both methods scored **FA 1/5** with 25 peaks.
+FA is the largest match count for any of the four bearing frequencies,
+considering the first five harmonics of each.
 
 Reproduce with `uv run --extra tests python -m benchmarks.real.compare`. The
 recordings are downloaded on demand into `~/.cache/dsgbr/cwru` and verified against a
